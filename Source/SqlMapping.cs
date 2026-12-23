@@ -80,31 +80,23 @@ namespace RimStats {
         }
 
         /// <summary>
-        /// Rebuilds a row by matching constructor parameter names to column names.
-        /// Columns that are absent or NULL fall back to the parameter type's default,
-        /// so rows written before a field existed still load.
+        /// Rebuilds a row by matching column names to the type's fields - the same fields
+        /// the schema and the INSERT are generated from, so the three never drift apart.
+        /// Columns that are absent or NULL leave the field at its default, which is what
+        /// makes rows written before a field existed still load.
         /// </summary>
-        public static T MapRowToType<T>(IDataReader reader) where T : BaseData {
-            var constructor = typeof(T).GetConstructors(BindingFlags.Public | BindingFlags.Instance)[0];
+        public static T MapRowToType<T>(IDataReader reader) where T : BaseData, new() {
+            var row = new T();
 
-            var parametersInfo = constructor.GetParameters();
-            object[] constructorArgs = new object[parametersInfo.Length];
+            foreach (FieldInfo field in ColumnFields(typeof(T))) {
+                int ordinal = FindOrdinal(reader, field.Name);
+                if (ordinal < 0 || reader.IsDBNull(ordinal)) continue;
 
-            for (int i = 0; i < parametersInfo.Length; i++) {
-                Type parameterType = parametersInfo[i].ParameterType;
-                int ordinal = FindOrdinal(reader, parametersInfo[i].Name);
-
-                if (ordinal >= 0 && !reader.IsDBNull(ordinal)) {
-                    object rawValue = reader.GetValue(ordinal);
-                    constructorArgs[i] = Convert.ChangeType(rawValue, parameterType);
-                } else {
-                    constructorArgs[i] = parameterType.IsValueType
-                                        ? Activator.CreateInstance(parameterType)
-                                        : null;
-                }
+                object rawValue = reader.GetValue(ordinal);
+                field.SetValue(row, Convert.ChangeType(rawValue, field.FieldType));
             }
 
-            return (T)constructor.Invoke(constructorArgs);
+            return row;
         }
     }
 }

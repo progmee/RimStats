@@ -106,7 +106,7 @@ namespace RimStats {
             }
         }
 
-        public static List<T> ExtractData<T>(int randSeed) where T : BaseData {
+        public static List<T> ExtractData<T>(int randSeed) where T : BaseData, new() {
             List<T> dataList = new List<T>();
             
             if (!tableRegistry.TryGetValue(typeof(T), out string tableName)) {

@@ -11,15 +11,16 @@ namespace RimStats.Tests {
     /// </summary>
     public class SqlMappingTests {
         private static StatsData SampleRow() {
-            return new StatsData(
-                randSeed: 7,
-                tick: 60000,
-                factionName: "Colony",
-                wealth: 1234.5f,
-                wealthItems: 200.25f,
-                wealthBuildings: 1034.25f,
-                colonists: 5,
-                timestamp: "2026-12-23 10:00:00");
+            return new StatsData {
+                randSeed = 7,
+                tick = 60000,
+                factionName = "Colony",
+                wealth = 1234.5f,
+                wealthItems = 200.25f,
+                wealthBuildings = 1034.25f,
+                colonists = 5,
+                timestamp = "2026-12-23 10:00:00"
+            };
         }
 
         private static IDataReader ReaderOver(params (string Name, Type Type, object Value)[] columns) {
@@ -53,11 +54,28 @@ namespace RimStats.Tests {
             // randSeed and tick come from BaseData - every row is keyed on them.
             Assert.Contains("randSeed INTEGER", sql);
             Assert.Contains("tick INTEGER", sql);
+            // Metrics added later must land in the schema too, without touching this code.
+            Assert.Contains("threatPoints REAL", sql);
+            Assert.Contains("averageMood REAL", sql);
+            Assert.Contains("prisoners INTEGER", sql);
+            Assert.Contains("silver INTEGER", sql);
+        }
+
+        /// <summary>Column names of an up-to-date table, optionally dropping a few.</summary>
+        private static List<string> ColumnsOf(Type dataType, params string[] without) {
+            var skip = new HashSet<string>(without, StringComparer.OrdinalIgnoreCase);
+            var columns = new List<string> { "id" };
+            foreach (var field in SqlMapping.ColumnFields(dataType)) {
+                if (!skip.Contains(field.Name)) columns.Add(field.Name);
+            }
+            return columns;
         }
 
         [Fact]
         public void MigrationOnlyAddsColumnsThatAreActuallyMissing() {
-            var existing = new List<string> { "id", "randSeed", "tick", "factionName", "wealth", "colonists", "timestamp" };
+            // Derived from the type rather than hardcoded, so adding a metric does not
+            // turn this into a false failure.
+            List<string> existing = ColumnsOf(typeof(StatsData), "wealthItems", "wealthBuildings");
 
             List<string> statements = SqlMapping.BuildAddColumnStatements("Stats", typeof(StatsData), existing);
 
@@ -68,9 +86,23 @@ namespace RimStats.Tests {
 
         [Fact]
         public void MigrationIsCaseInsensitiveAboutExistingColumns() {
-            var existing = new List<string> { "ID", "RANDSEED", "Tick", "FACTIONNAME", "Wealth", "WEALTHITEMS", "wealthbuildings", "Colonists", "TIMESTAMP" };
+            List<string> shouting = ColumnsOf(typeof(StatsData)).ConvertAll(c => c.ToUpperInvariant());
 
-            Assert.Empty(SqlMapping.BuildAddColumnStatements("Stats", typeof(StatsData), existing));
+            Assert.Empty(SqlMapping.BuildAddColumnStatements("Stats", typeof(StatsData), shouting));
+        }
+
+        [Fact]
+        public void EveryMetricAddedSinceTheFirstSchemaIsMigratedIn() {
+            // The shape a v0.1 Stats table had. Everything added since must be ALTERed in,
+            // otherwise inserts fail with "no such column" on an existing Data.db.
+            var original = new List<string> { "id", "randSeed", "tick", "factionName", "wealth", "wealthItems", "wealthBuildings", "colonists", "timestamp" };
+
+            List<string> statements = SqlMapping.BuildAddColumnStatements("Stats", typeof(StatsData), original);
+
+            int expected = SqlMapping.ColumnFields(typeof(StatsData)).Length - (original.Count - 1);
+            Assert.Equal(expected, statements.Count);
+            Assert.Contains("ALTER TABLE Stats ADD COLUMN threatPoints REAL", statements);
+            Assert.Contains("ALTER TABLE Stats ADD COLUMN prisoners INTEGER", statements);
         }
 
         [Fact]

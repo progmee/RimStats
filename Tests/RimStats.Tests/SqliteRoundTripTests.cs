@@ -37,7 +37,7 @@ namespace RimStats.Tests {
             command.ExecuteNonQuery();
         }
 
-        private List<T> SelectBySeed<T>(string tableName, int randSeed) where T : BaseData {
+        private List<T> SelectBySeed<T>(string tableName, int randSeed) where T : BaseData, new() {
             var rows = new List<T>();
 
             using SqliteCommand command = connection.CreateCommand();
@@ -63,15 +63,21 @@ namespace RimStats.Tests {
         }
 
         private static StatsData Stats(int tick, int randSeed = 7) {
-            return new StatsData(
-                randSeed: randSeed,
-                tick: tick,
-                factionName: "Colony",
-                wealth: 1234.5f,
-                wealthItems: 200.25f,
-                wealthBuildings: 1034.25f,
-                colonists: 5,
-                timestamp: "2026-12-23 10:00:00");
+            return new StatsData {
+                randSeed = randSeed,
+                tick = tick,
+                factionName = "Colony",
+                wealth = 1234.5f,
+                wealthItems = 200.25f,
+                wealthBuildings = 1034.25f,
+                colonists = 5,
+                timestamp = "2026-12-23 10:00:00",
+                prisoners = 2,
+                animals = 4,
+                averageMood = 78.5f,
+                silver = 900,
+                threatPoints = 412.5f
+            };
         }
 
         [Fact]
@@ -91,6 +97,11 @@ namespace RimStats.Tests {
             Assert.Equal(expected.wealthBuildings, actual.wealthBuildings, 3);
             Assert.Equal(expected.colonists, actual.colonists);
             Assert.Equal(expected.timestamp, actual.timestamp);
+            Assert.Equal(expected.prisoners, actual.prisoners);
+            Assert.Equal(expected.animals, actual.animals);
+            Assert.Equal(expected.averageMood, actual.averageMood, 3);
+            Assert.Equal(expected.silver, actual.silver);
+            Assert.Equal(expected.threatPoints, actual.threatPoints, 3);
         }
 
         [Fact]

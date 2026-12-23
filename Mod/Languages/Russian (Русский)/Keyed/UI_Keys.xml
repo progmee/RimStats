@@ -1,8 +1,24 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <LanguageData>
     <RimStats_WealthPerColonistGroup>Богатство на колониста</RimStats_WealthPerColonistGroup>
+    <RimStats_ResourcesGroup>Ресурсы</RimStats_ResourcesGroup>
+    <RimStats_HealthGroup>Здоровье колонистов</RimStats_HealthGroup>
+    <RimStats_RosterGroup>Состав колонии</RimStats_RosterGroup>
+    <RimStats_ThreatGroup>Угроза</RimStats_ThreatGroup>
 
     <RimStats_Graph_WealthTotal>Общее богатство</RimStats_Graph_WealthTotal>
     <RimStats_Graph_WealthItems>Богатство (предметы)</RimStats_Graph_WealthItems>
-    <RimStats_Graph_WealthBuildings>Богатство (постройки)</RimStats_Graph_WealthBuildings>
+    <RimStats_Graph_WealthBuildings>Богатство (здания)</RimStats_Graph_WealthBuildings>
+
+    <RimStats_Graph_Silver>Серебро</RimStats_Graph_Silver>
+    <RimStats_Graph_Steel>Сталь</RimStats_Graph_Steel>
+    <RimStats_Graph_Components>Компоненты</RimStats_Graph_Components>
+    <RimStats_Graph_Medicine>Медикаменты</RimStats_Graph_Medicine>
+    <RimStats_Graph_Food>Еда (питательность)</RimStats_Graph_Food>
+
+    <RimStats_Graph_Health>Среднее здоровье (%)</RimStats_Graph_Health>
+    <RimStats_Graph_Animals>Прирученные животные</RimStats_Graph_Animals>
+    <RimStats_Graph_Downed>Обездвиженные колонисты</RimStats_Graph_Downed>
+
+    <RimStats_Graph_ThreatPoints>Очки угрозы</RimStats_Graph_ThreatPoints>
 </LanguageData>

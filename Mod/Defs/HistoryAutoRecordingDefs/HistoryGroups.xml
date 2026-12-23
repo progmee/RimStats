@@ -1,19 +1,71 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
+<!-- History builds a group for every HistoryAutoRecorderGroupDef on its own and populates
+     it from this list (History.AddOrRemoveHistoryRecorderGroups ->
+     HistoryAutoRecorderGroup.AddOrRemoveHistoryRecorders). A group with an empty list gets
+     no recorders at all, and no graph to draw.
+
+     Core already provides Wealth, Population and Colonist mood, so nothing here repeats
+     them - each group below plots something the base game does not. -->
 <Defs>
+
     <HistoryAutoRecorderGroupDef>
         <defName>RimStats_WealthPerColonistGroup</defName>
         <label>RimStats_WealthPerColonistGroup</label>
-        <description>Economic efficiency analysis.</description>
+        <description>Wealth divided by the colonist count recorded alongside it.</description>
         <integersOnly>false</integersOnly>
-        <!-- History builds a group for every HistoryAutoRecorderGroupDef on its own and
-             populates it from this list (History.AddOrRemoveHistoryRecorderGroups ->
-             HistoryAutoRecorderGroup.AddOrRemoveHistoryRecorders). Leaving it empty gives
-             a group with no recorders at all, and no graph to draw. -->
         <historyAutoRecorderDefs>
             <li>RimStats_TotalWealthPerColonist</li>
             <li>RimStats_ItemsWealthPerColonist</li>
             <li>RimStats_BuildingsWealthPerColonist</li>
         </historyAutoRecorderDefs>
     </HistoryAutoRecorderGroupDef>
+
+    <HistoryAutoRecorderGroupDef>
+        <defName>RimStats_ResourcesGroup</defName>
+        <label>RimStats_ResourcesGroup</label>
+        <description>Stockpiled resources over time.</description>
+        <integersOnly>false</integersOnly>
+        <historyAutoRecorderDefs>
+            <li>RimStats_Silver</li>
+            <li>RimStats_Steel</li>
+            <li>RimStats_Components</li>
+            <li>RimStats_Medicine</li>
+            <li>RimStats_FoodNutrition</li>
+        </historyAutoRecorderDefs>
+    </HistoryAutoRecorderGroupDef>
+
+    <HistoryAutoRecorderGroupDef>
+        <defName>RimStats_HealthGroup</defName>
+        <label>RimStats_HealthGroup</label>
+        <description>Average physical health of the colonists, in percent.</description>
+        <integersOnly>false</integersOnly>
+        <useFixedScale>true</useFixedScale>
+        <fixedScale>(0, 100)</fixedScale>
+        <historyAutoRecorderDefs>
+            <li>RimStats_AverageHealth</li>
+        </historyAutoRecorderDefs>
+    </HistoryAutoRecorderGroupDef>
+
+    <HistoryAutoRecorderGroupDef>
+        <defName>RimStats_RosterGroup</defName>
+        <label>RimStats_RosterGroup</label>
+        <description>Headcounts the base game does not graph.</description>
+        <integersOnly>true</integersOnly>
+        <historyAutoRecorderDefs>
+            <li>RimStats_Animals</li>
+            <li>RimStats_DownedColonists</li>
+        </historyAutoRecorderDefs>
+    </HistoryAutoRecorderGroupDef>
+
+    <HistoryAutoRecorderGroupDef>
+        <defName>RimStats_ThreatGroup</defName>
+        <label>RimStats_ThreatGroup</label>
+        <description>Threat points the storyteller currently rates the colony at. Vanilla only exposes this in the dev-mode Debug graph.</description>
+        <integersOnly>false</integersOnly>
+        <historyAutoRecorderDefs>
+            <li>RimStats_ThreatPoints</li>
+        </historyAutoRecorderDefs>
+    </HistoryAutoRecorderGroupDef>
+
 </Defs>

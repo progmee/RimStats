@@ -1,8 +1,24 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <LanguageData>
     <RimStats_WealthPerColonistGroup>Richesse par colon</RimStats_WealthPerColonistGroup>
+    <RimStats_ResourcesGroup>Ressources</RimStats_ResourcesGroup>
+    <RimStats_HealthGroup>Santé des colons</RimStats_HealthGroup>
+    <RimStats_RosterGroup>Effectifs</RimStats_RosterGroup>
+    <RimStats_ThreatGroup>Menace</RimStats_ThreatGroup>
 
     <RimStats_Graph_WealthTotal>Richesse totale</RimStats_Graph_WealthTotal>
     <RimStats_Graph_WealthItems>Richesse (objets)</RimStats_Graph_WealthItems>
     <RimStats_Graph_WealthBuildings>Richesse (bâtiments)</RimStats_Graph_WealthBuildings>
+
+    <RimStats_Graph_Silver>Argent</RimStats_Graph_Silver>
+    <RimStats_Graph_Steel>Acier</RimStats_Graph_Steel>
+    <RimStats_Graph_Components>Composants</RimStats_Graph_Components>
+    <RimStats_Graph_Medicine>Médicaments</RimStats_Graph_Medicine>
+    <RimStats_Graph_Food>Nourriture (nutrition)</RimStats_Graph_Food>
+
+    <RimStats_Graph_Health>Santé moyenne (%)</RimStats_Graph_Health>
+    <RimStats_Graph_Animals>Animaux apprivoisés</RimStats_Graph_Animals>
+    <RimStats_Graph_Downed>Colons à terre</RimStats_Graph_Downed>
+
+    <RimStats_Graph_ThreatPoints>Points de menace</RimStats_Graph_ThreatPoints>
 </LanguageData>

@@ -1,12 +1,25 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
+<!-- Only metrics vanilla does not already graph. Core ships Wealth (total/items/
+     buildings/pawns), Population (colonists/prisoners) and Colonist mood, so those are
+     deliberately absent here - duplicating them would just clutter the graph picker.
+     They are still written to the database for external analysis.
+
+     Every curve points at a field of RimStats.StatsData through dataFieldName. Set
+     perColonist when the raw number only means something relative to how many people it
+     supports. recordTicksFrequency is overwritten at runtime by UIWorldComponent to match
+     the grid the records were resampled onto, so the value here is only a placeholder. -->
 <Defs>
+
+    <!-- Wealth per colonist: vanilla graphs wealth, but never normalised by population -->
+
     <HistoryAutoRecorderDef Class="RimStats.RimStats_HistoryAutoRecorderDef">
         <defName>RimStats_TotalWealthPerColonist</defName>
         <label>RimStats_Graph_WealthTotal</label>
         <graphColor>(0.9, 0.7, 0.2)</graphColor>
         <valueFormat>F0</valueFormat>
         <dataFieldName>wealth</dataFieldName>
+        <perColonist>true</perColonist>
         <workerClass>RimStats.HistoryAutoRecorderWorker_Manual</workerClass>
     </HistoryAutoRecorderDef>
 
@@ -16,6 +29,7 @@
         <graphColor>(0.85, 0.8, 0.4)</graphColor>
         <valueFormat>F0</valueFormat>
         <dataFieldName>wealthItems</dataFieldName>
+        <perColonist>true</perColonist>
         <workerClass>RimStats.HistoryAutoRecorderWorker_Manual</workerClass>
     </HistoryAutoRecorderDef>
 
@@ -24,7 +38,98 @@
         <label>RimStats_Graph_WealthBuildings</label>
         <graphColor>(1.0, 0.6, 0.1)</graphColor>
         <valueFormat>F0</valueFormat>
-        <workerClass>RimStats.HistoryAutoRecorderWorker_Manual</workerClass>
         <dataFieldName>wealthBuildings</dataFieldName>
+        <perColonist>true</perColonist>
+        <workerClass>RimStats.HistoryAutoRecorderWorker_Manual</workerClass>
     </HistoryAutoRecorderDef>
+
+    <!-- Stockpiles: vanilla keeps no resource history at all -->
+
+    <HistoryAutoRecorderDef Class="RimStats.RimStats_HistoryAutoRecorderDef">
+        <defName>RimStats_Silver</defName>
+        <label>RimStats_Graph_Silver</label>
+        <graphColor>(0.8, 0.8, 0.85)</graphColor>
+        <valueFormat>F0</valueFormat>
+        <dataFieldName>silver</dataFieldName>
+        <workerClass>RimStats.HistoryAutoRecorderWorker_Manual</workerClass>
+    </HistoryAutoRecorderDef>
+
+    <HistoryAutoRecorderDef Class="RimStats.RimStats_HistoryAutoRecorderDef">
+        <defName>RimStats_Steel</defName>
+        <label>RimStats_Graph_Steel</label>
+        <graphColor>(0.55, 0.6, 0.65)</graphColor>
+        <valueFormat>F0</valueFormat>
+        <dataFieldName>steel</dataFieldName>
+        <workerClass>RimStats.HistoryAutoRecorderWorker_Manual</workerClass>
+    </HistoryAutoRecorderDef>
+
+    <HistoryAutoRecorderDef Class="RimStats.RimStats_HistoryAutoRecorderDef">
+        <defName>RimStats_Components</defName>
+        <label>RimStats_Graph_Components</label>
+        <graphColor>(0.45, 0.65, 0.85)</graphColor>
+        <valueFormat>F0</valueFormat>
+        <dataFieldName>components</dataFieldName>
+        <workerClass>RimStats.HistoryAutoRecorderWorker_Manual</workerClass>
+    </HistoryAutoRecorderDef>
+
+    <HistoryAutoRecorderDef Class="RimStats.RimStats_HistoryAutoRecorderDef">
+        <defName>RimStats_Medicine</defName>
+        <label>RimStats_Graph_Medicine</label>
+        <graphColor>(0.95, 0.5, 0.55)</graphColor>
+        <valueFormat>F0</valueFormat>
+        <dataFieldName>medicine</dataFieldName>
+        <workerClass>RimStats.HistoryAutoRecorderWorker_Manual</workerClass>
+    </HistoryAutoRecorderDef>
+
+    <HistoryAutoRecorderDef Class="RimStats.RimStats_HistoryAutoRecorderDef">
+        <defName>RimStats_FoodNutrition</defName>
+        <label>RimStats_Graph_Food</label>
+        <graphColor>(0.6, 0.85, 0.35)</graphColor>
+        <valueFormat>F0</valueFormat>
+        <dataFieldName>foodNutrition</dataFieldName>
+        <workerClass>RimStats.HistoryAutoRecorderWorker_Manual</workerClass>
+    </HistoryAutoRecorderDef>
+
+    <!-- Colonist condition: vanilla graphs mood, but not physical health -->
+
+    <HistoryAutoRecorderDef Class="RimStats.RimStats_HistoryAutoRecorderDef">
+        <defName>RimStats_AverageHealth</defName>
+        <label>RimStats_Graph_Health</label>
+        <graphColor>(0.4, 0.85, 0.6)</graphColor>
+        <valueFormat>F0</valueFormat>
+        <dataFieldName>averageHealth</dataFieldName>
+        <workerClass>RimStats.HistoryAutoRecorderWorker_Manual</workerClass>
+    </HistoryAutoRecorderDef>
+
+    <!-- Roster counts vanilla leaves out -->
+
+    <HistoryAutoRecorderDef Class="RimStats.RimStats_HistoryAutoRecorderDef">
+        <defName>RimStats_Animals</defName>
+        <label>RimStats_Graph_Animals</label>
+        <graphColor>(0.55, 0.75, 0.9)</graphColor>
+        <valueFormat>F0</valueFormat>
+        <dataFieldName>animals</dataFieldName>
+        <workerClass>RimStats.HistoryAutoRecorderWorker_Manual</workerClass>
+    </HistoryAutoRecorderDef>
+
+    <HistoryAutoRecorderDef Class="RimStats.RimStats_HistoryAutoRecorderDef">
+        <defName>RimStats_DownedColonists</defName>
+        <label>RimStats_Graph_Downed</label>
+        <graphColor>(0.9, 0.3, 0.3)</graphColor>
+        <valueFormat>F0</valueFormat>
+        <dataFieldName>downedColonists</dataFieldName>
+        <workerClass>RimStats.HistoryAutoRecorderWorker_Manual</workerClass>
+    </HistoryAutoRecorderDef>
+
+    <!-- Threat points exist in vanilla only inside the dev-mode-only Debug group -->
+
+    <HistoryAutoRecorderDef Class="RimStats.RimStats_HistoryAutoRecorderDef">
+        <defName>RimStats_ThreatPoints</defName>
+        <label>RimStats_Graph_ThreatPoints</label>
+        <graphColor>(0.9, 0.25, 0.25)</graphColor>
+        <valueFormat>F0</valueFormat>
+        <dataFieldName>threatPoints</dataFieldName>
+        <workerClass>RimStats.HistoryAutoRecorderWorker_Manual</workerClass>
+    </HistoryAutoRecorderDef>
+
 </Defs>

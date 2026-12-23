@@ -1,8 +1,24 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <LanguageData>
     <RimStats_WealthPerColonistGroup>Wealth per colonist</RimStats_WealthPerColonistGroup>
+    <RimStats_ResourcesGroup>Resources</RimStats_ResourcesGroup>
+    <RimStats_HealthGroup>Colonist health</RimStats_HealthGroup>
+    <RimStats_RosterGroup>Roster</RimStats_RosterGroup>
+    <RimStats_ThreatGroup>Threat</RimStats_ThreatGroup>
 
     <RimStats_Graph_WealthTotal>Total wealth</RimStats_Graph_WealthTotal>
     <RimStats_Graph_WealthItems>Wealth (items)</RimStats_Graph_WealthItems>
     <RimStats_Graph_WealthBuildings>Wealth (buildings)</RimStats_Graph_WealthBuildings>
+
+    <RimStats_Graph_Silver>Silver</RimStats_Graph_Silver>
+    <RimStats_Graph_Steel>Steel</RimStats_Graph_Steel>
+    <RimStats_Graph_Components>Components</RimStats_Graph_Components>
+    <RimStats_Graph_Medicine>Medicine</RimStats_Graph_Medicine>
+    <RimStats_Graph_Food>Food (nutrition)</RimStats_Graph_Food>
+
+    <RimStats_Graph_Health>Average health (%)</RimStats_Graph_Health>
+    <RimStats_Graph_Animals>Tamed animals</RimStats_Graph_Animals>
+    <RimStats_Graph_Downed>Downed colonists</RimStats_Graph_Downed>
+
+    <RimStats_Graph_ThreatPoints>Threat points</RimStats_Graph_ThreatPoints>
 </LanguageData>

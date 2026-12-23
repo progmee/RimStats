@@ -34,11 +34,15 @@ namespace RimStats {
         }
 
         /// <summary>
-        /// Value of <paramref name="fieldInfo"/> on <paramref name="row"/>, normalised by
-        /// the colonist count recorded alongside it.
+        /// Value of <paramref name="fieldInfo"/> on <paramref name="row"/>, divided by the
+        /// colonist count recorded alongside it when <paramref name="perColonist"/> is set.
+        /// A colonist count of 0 yields 0 rather than dividing by zero.
         /// </summary>
-        public static float PerColonist(StatsData row, FieldInfo fieldInfo) {
+        public static float ValueOf(StatsData row, FieldInfo fieldInfo, bool perColonist) {
             float rawValue = Convert.ToSingle(fieldInfo.GetValue(row));
+
+            if (!perColonist) return rawValue;
+
             return row.colonists > 0 ? rawValue / row.colonists : 0f;
         }
 
@@ -52,7 +56,7 @@ namespace RimStats {
         /// the last sample are ignored, so reloading an earlier save does not plot data
         /// from an abandoned future.
         /// </summary>
-        public static List<float> Resample(IList<StatsData> rows, FieldInfo fieldInfo, int gridTicks, int lastIndex) {
+        public static List<float> Resample(IList<StatsData> rows, FieldInfo fieldInfo, bool perColonist, int gridTicks, int lastIndex) {
             var records = new List<float>(Math.Max(1, lastIndex + 1));
             int cursor = 0;
             float currentValue = 0f;
@@ -62,7 +66,7 @@ namespace RimStats {
 
                 // Rows arrive ordered by tick, so a single forward pass is enough.
                 while (cursor < rows.Count && rows[cursor].tick <= gridTick) {
-                    currentValue = PerColonist(rows[cursor], fieldInfo);
+                    currentValue = ValueOf(rows[cursor], fieldInfo, perColonist);
                     cursor++;
                 }
 
