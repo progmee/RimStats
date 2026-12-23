@@ -25,8 +25,11 @@ namespace RimStats {
             
             listingStandard.CheckboxLabeled("RimStats_StatsRegistration".Translate(), ref settings.registerStatsEnabled);
             listingStandard.CheckboxLabeled("RimStats_EventsRegistration".Translate(), ref settings.registerEventsEnabled);
-            listingStandard.Label($"{"RimStats_RegistrationInterval".Translate()} : {settings.statsRegisterIntervalDays}");
-            settings.statsRegisterIntervalDays = listingStandard.Slider(settings.statsRegisterIntervalDays, 0.1f, 5.0f);
+            listingStandard.Label($"{"RimStats_RegistrationInterval".Translate()} : {settings.statsRegisterIntervalDays:F2}");
+            settings.statsRegisterIntervalDays = listingStandard.Slider(
+                settings.statsRegisterIntervalDays,
+                RimStatsSettings.MinIntervalDays,
+                RimStatsSettings.MaxIntervalDays);
 
             listingStandard.CheckboxLabeled("RimStats_EnableLogging".Translate(), ref settings.logEnabled);
 

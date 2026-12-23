@@ -16,6 +16,9 @@ namespace RimStats {
         public static readonly string path = Path.Combine(directory, "Data.db");
         public static readonly string connectionString;
         
+        /// <summary>Guards against loading the same native binary more than once.</summary>
+        private static bool binariesBound;
+
         private static readonly Dictionary<Type, string> tableRegistry = new Dictionary<Type, string> {
             {typeof(EventData), "Events"},
             {typeof(StatsData), "Stats"}
@@ -35,7 +38,8 @@ namespace RimStats {
             connectionString = builder.ConnectionString;
 
             try {
-                BindBinaries();
+                // Initialize() binds the native library itself - calling BindBinaries()
+                // here as well would dlopen/LoadLibrary the same binary twice.
                 Initialize();
             }
             catch (Exception exception) {
@@ -61,17 +65,44 @@ namespace RimStats {
         public static void InitializeTable<T>() where T : BaseData {
             using (SqliteConnection connection = new SqliteConnection(connectionString)) {
                 connection.Open();
-                SqliteCommand command = connection.CreateCommand();
 
-                FieldInfo[] fields = typeof(T).GetFields(BindingFlags.Public | BindingFlags.Instance);
-                List<string> columns = new List<string>{"id INTEGER PRIMARY KEY AUTOINCREMENT"};
+                string tableName = tableRegistry[typeof(T)];
 
-                foreach (FieldInfo field in fields) {
-                    columns.Add($"{field.Name} {GetSqlType(field.FieldType)}");   
+                using (SqliteCommand command = connection.CreateCommand()) {
+                    command.CommandText = SqlMapping.BuildCreateTableStatement(tableName, typeof(T));
+                    command.ExecuteNonQuery();
                 }
 
-                command.CommandText = $"CREATE TABLE IF NOT EXISTS {tableRegistry[typeof(T)]} ({string.Join(", ", columns)})";
-                command.ExecuteNonQuery();
+                // CREATE TABLE IF NOT EXISTS keeps an older schema as-is, so a table created
+                // by a previous version is missing any column added since. Add them in place,
+                // otherwise every INSERT fails with "no such column".
+                MigrateTable<T>(connection, tableName);
+            }
+        }
+
+        /// <summary>
+        /// Adds columns that exist on <typeparamref name="T"/> but not yet in the table.
+        /// Existing rows get NULL for them, which
+        /// <see cref="SqlMapping.MapRowToType{T}"/> handles.
+        /// </summary>
+        private static void MigrateTable<T>(SqliteConnection connection, string tableName) where T : BaseData {
+            var existing = new List<string>();
+
+            using (SqliteCommand command = connection.CreateCommand()) {
+                command.CommandText = $"PRAGMA table_info({tableName})";
+                using (var reader = command.ExecuteReader()) {
+                    while (reader.Read()) existing.Add(reader.GetString(reader.GetOrdinal("name")));
+                }
+            }
+
+            foreach (string statement in SqlMapping.BuildAddColumnStatements(tableName, typeof(T), existing)) {
+                using (SqliteCommand command = connection.CreateCommand()) {
+                    command.CommandText = statement;
+                    command.ExecuteNonQuery();
+                }
+
+                if (RimStatsMod.settings.logEnabled)
+                    Log.Message($"{RimStatsMod.Prefix} Schema migration on {tableName}: {statement}");
             }
         }
 
@@ -79,52 +110,48 @@ namespace RimStats {
             List<T> dataList = new List<T>();
             
             if (!tableRegistry.TryGetValue(typeof(T), out string tableName)) {
-                throw new KeyNotFoundException($"Type {typeof(T).Name} is not registered in tableRegistry.");
+                Log.Error($"{RimStatsMod.Prefix} Type {typeof(T).Name} is not registered in tableRegistry.");
+                return dataList;
             }
 
-            using (SqliteConnection connection = new SqliteConnection(connectionString)) {
-                connection.Open();
+            // Reads happen during world load (UIWorldComponent.FinalizeInit); an escaping
+            // exception there would abort loading the save, so failures are logged instead.
+            try {
+                using (SqliteConnection connection = new SqliteConnection(connectionString)) {
+                    connection.Open();
 
-                using (SqliteCommand command = connection.CreateCommand()) {
-                    command.CommandText = $"SELECT * FROM {tableName} WHERE randSeed = @seed ORDER BY tick ASC";
-                    command.Parameters.AddWithValue("@seed", randSeed);
+                    using (SqliteCommand command = connection.CreateCommand()) {
+                        command.CommandText = $"SELECT * FROM {tableName} WHERE randSeed = @seed ORDER BY tick ASC";
+                        command.Parameters.AddWithValue("@seed", randSeed);
 
-                    using (var reader = command.ExecuteReader()) {
-                        while (reader.Read()) {
-                            T item = MapRowToType<T>(reader);
-                            dataList.Add(item);
+                        using (var reader = command.ExecuteReader()) {
+                            while (reader.Read()) {
+                                T item = SqlMapping.MapRowToType<T>(reader);
+                                dataList.Add(item);
+                            }
                         }
                     }
                 }
             }
+            catch (Exception exception) {
+                Log.Error($"{RimStatsMod.Prefix} Error reading from {tableName}. {exception.Message}");
+            }
+
             return dataList;
         }
 
-        private static T MapRowToType<T>(IDataReader reader) where T : BaseData {
-            var constructor = typeof(T).GetConstructors(BindingFlags.Public | BindingFlags.Instance)[0];
-            
-            var parametersInfo = constructor.GetParameters();
-            object[] constructorArgs = new object[parametersInfo.Length];
 
-            for (int i = 0; i < parametersInfo.Length; i++) {
-                string paramName = parametersInfo[i].Name;
-                
-                int ordinal = reader.GetOrdinal(paramName);
-
-                if (ordinal != -1 && !reader.IsDBNull(ordinal)) {
-                    object rawValue = reader.GetValue(ordinal);
-                    constructorArgs[i] = Convert.ChangeType(rawValue, parametersInfo[i].ParameterType);
-                } else {
-                    constructorArgs[i] = parametersInfo[i].ParameterType.IsValueType 
-                                        ? Activator.CreateInstance(parametersInfo[i].ParameterType) 
-                                        : null;
-                }
-            }
-            
-            return (T)constructor.Invoke(constructorArgs);
-        }
 
         public static bool InsertData<T>(T data) where T : BaseData {
+            if (data == null) return false;
+
+            // Resolve against the runtime type so a value passed as its base type still
+            // lands in the right table instead of throwing a KeyNotFoundException.
+            if (!tableRegistry.TryGetValue(data.GetType(), out string tableName)) {
+                Log.Error($"{RimStatsMod.Prefix} Type {data.GetType().Name} is not registered in tableRegistry.");
+                return false;
+            }
+
             bool success = false;
             try {
                 // Create directory if it doesn't exist
@@ -132,48 +159,43 @@ namespace RimStats {
 
                 using (SqliteConnection connection = new SqliteConnection(connectionString)) {
                     connection.Open();
-                    SqliteCommand command = connection.CreateCommand();
 
-                    Dictionary<string, object> dataDict = data.ToDictionary();
+                    using (SqliteCommand command = connection.CreateCommand()) {
+                        Dictionary<string, object> dataDict = data.ToDictionary();
 
-                    string columns = string.Join(", ", dataDict.Keys);
-                    string values = string.Join(", ", dataDict.Keys.Select(k => "$" + k));
+                        command.CommandText = SqlMapping.BuildInsertStatement(tableName, dataDict.Keys);
 
-                    // Add text to command
-                    command.CommandText = $"INSERT INTO {tableRegistry[typeof(T)]} ({columns}) VALUES ({values})";
+                        // Anti-SQL injection
+                        foreach (var entry in dataDict) {
+                            command.Parameters.AddWithValue(SqlMapping.ParameterName(entry.Key), entry.Value ?? DBNull.Value);
+                        }
 
-                    // Anti-SQL injection
-                    foreach (var entry in dataDict) {
-                        command.Parameters.AddWithValue("$" + entry.Key, entry.Value ?? DBNull.Value);
+                        command.ExecuteNonQuery();
+                        success = true;
                     }
-
-                    command.ExecuteNonQuery();
-                    success = true;
                 }
             }
             catch (Exception exception) {
-                Log.Error($"{RimStatsMod.Prefix} Error inserting into {tableRegistry[typeof(T)]}. {exception.Message}");
+                Log.Error($"{RimStatsMod.Prefix} Error inserting into {tableName}. {exception.Message}");
             }
 
             return success;
         }
 
-        private static string GetSqlType(Type t) {
-            if (t == typeof(int) || t == typeof(long)) return "INTEGER";
-            if (t == typeof(float) || t == typeof(double)) return "REAL";
-            return "TEXT";
-        }
-
-        private static bool isBound = false;
 
         /// <summary>
         /// Binds the appropriate native SQLite library based on the detected operating system.
         /// </summary>
         private static void BindBinaries() {
-            if (isBound) return;
+            if (binariesBound) return;
 
-            ModMetaData mod = ModLister.GetModWithIdentifier("progme.rimstats");
-            if (mod == null) return;
+            // Derived from the mod id instead of a hardcoded literal, so renaming the
+            // packageId cannot silently disable the whole database layer.
+            ModMetaData mod = ModLister.GetModWithIdentifier(RimStatsMod.Id.ToLower());
+            if (mod == null) {
+                Log.Error($"{RimStatsMod.Prefix} Mod '{RimStatsMod.Id}' not found by ModLister; SQLite cannot be initialized");
+                return;
+            }
 
             string binPath = Path.Combine(mod.RootDir.ToString(), "Bin");
 
@@ -199,18 +221,20 @@ namespace RimStats {
             // 3. Set the provider explicitly to use the library we just loaded
             // This tells SQLitePCL: "Don't search for it, I already loaded it into memory"
             raw.SetProvider(new SQLite3Provider_e_sqlite3());
-            isBound = true;
-            
+
+
             // 4. Batteries_V2.Init() is often not needed if you set the provider manually,
             // but if you must call it, do it AFTER setting the provider.
             // If you still get errors, try COMMENTING OUT the line below.
             try {
-                Batteries_V2.Init(); 
-            } catch { 
+                Batteries_V2.Init();
+            } catch {
                 // Sometimes Init() fails because it tries to re-load what we already loaded
             }
 
-            if (RimStatsMod.settings.logEnabled) 
+            binariesBound = true;
+
+            if (RimStatsMod.settings.logEnabled)
                 Log.Message($"{RimStatsMod.Prefix} SQLite library successfully bound from: {binPath}");
         }
     }

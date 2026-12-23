@@ -6,5 +6,14 @@
         <label>RimStats_WealthPerColonistGroup</label>
         <description>Economic efficiency analysis.</description>
         <integersOnly>false</integersOnly>
+        <!-- History builds a group for every HistoryAutoRecorderGroupDef on its own and
+             populates it from this list (History.AddOrRemoveHistoryRecorderGroups ->
+             HistoryAutoRecorderGroup.AddOrRemoveHistoryRecorders). Leaving it empty gives
+             a group with no recorders at all, and no graph to draw. -->
+        <historyAutoRecorderDefs>
+            <li>RimStats_TotalWealthPerColonist</li>
+            <li>RimStats_ItemsWealthPerColonist</li>
+            <li>RimStats_BuildingsWealthPerColonist</li>
+        </historyAutoRecorderDefs>
     </HistoryAutoRecorderGroupDef>
 </Defs>

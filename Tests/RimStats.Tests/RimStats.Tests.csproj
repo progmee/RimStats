@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- The mod itself targets net48 against RimWorld's assemblies, which cannot run
+         outside the game. Tests target net8.0 and cover only the RimWorld-free logic,
+         so they run anywhere `dotnet test` does. -->
+    <TargetFramework>net8.0</TargetFramework>
+    <!-- Run on whatever runtime is installed, not only net8: the repo is built with
+         several SDK versions and the test host otherwise fails with
+         "You must install or update .NET to run this application". -->
+    <RollForward>Major</RollForward>
+    <LangVersion>latest</LangVersion>
+    <IsPackable>false</IsPackable>
+    <AssemblyName>RimStats.Tests</AssemblyName>
+    <RootNamespace>RimStats.Tests</RootNamespace>
+    <!-- SQLitePCLRaw ships an alpine-x64 native asset that .NET 8 no longer resolves by
+         default. Irrelevant here: the tests run on the host RID. -->
+    <NoWarn>$(NoWarn);NETSDK1206</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Compiled in directly rather than referenced: the mod assembly links against
+         Assembly-CSharp/UnityEngine, so it cannot be loaded by a test host. These three
+         files are deliberately free of any Verse/UnityEngine dependency - keep them that
+         way, or they drop out of test coverage. -->
+    <Compile Include="../../Source/DatabaseTypes.cs" />
+    <Compile Include="../../Source/SqlMapping.cs" />
+    <Compile Include="../../Source/HistorySampling.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+    <!-- Same major version the mod ships, so round-trip tests hit the real engine. -->
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="6.0.0" />
+  </ItemGroup>
+
+</Project>

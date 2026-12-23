@@ -2,14 +2,21 @@
   <PropertyGroup>
     <TargetFramework>net48</TargetFramework>
     <OutputType>Library</OutputType>
-    
+
     <!-- Define base paths for build organization relative to the project directory -->
     <ModDir>$(ProjectDir)../Mod</ModDir>
-    <AssembliesPath>$(ProjectDir)../Mod/Assemblies</AssembliesPath>
-    
+    <AssembliesPath>$(ModDir)/Assemblies</AssembliesPath>
+    <BinPath>$(ModDir)/Bin</BinPath>
+
+    <!-- Single source of truth for every binary that does not come out of the compiler.
+         Libs/Refs  - compile-time only (game, engine, Harmony); never shipped.
+         Libs/Managed - runtime managed dependencies; deployed to Mod/Assemblies.
+         Libs/Native  - native SQLite binaries; deployed to Mod/Bin.
+         Mod/Assemblies and Mod/Bin are build output and are not tracked in git. -->
+    <LibsPath>$(ProjectDir)../Libs</LibsPath>
+
     <!-- Output directory dynamically set based on build configuration (Debug/Release) -->
     <OutputPath>$(ProjectDir)../Builds/$(Configuration)</OutputPath>
-    <BinPath>$(ModDir)/Bin</BinPath>
 
     <!-- Ensure NuGet dependencies are copied locally -->
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
@@ -18,22 +25,43 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- References to local game engine libraries (not copied to output) -->
+    <!-- References to local game engine libraries (not copied to output). They must never
+         land in Mod/Assemblies: RimWorld's ModAssemblyHandler calls Assembly.LoadFrom on
+         every dll it finds there (recursively), so a second copy of Assembly-CSharp,
+         UnityEngine or Harmony gets loaded into the running game. -->
     <Reference Include="Assembly-CSharp">
-      <HintPath>$(AssembliesPath)/Assembly-CSharp.dll</HintPath>
+      <HintPath>$(LibsPath)/Refs/Assembly-CSharp.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.CoreModule">
-      <HintPath>$(AssembliesPath)/UnityEngine.CoreModule.dll</HintPath>
+      <HintPath>$(LibsPath)/Refs/UnityEngine.CoreModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="0Harmony">
-      <HintPath>$(AssembliesPath)/0Harmony.dll</HintPath>
+      <HintPath>$(LibsPath)/Refs/0Harmony.dll</HintPath>
       <Private>False</Private>
     </Reference>
-    
+
     <!-- NuGet package for SQLite database support -->
     <PackageReference Include="Microsoft.Data.Sqlite" Version="6.0.0" />
   </ItemGroup>
-  
+
+  <!-- Assembles the loadable mod: our own output plus the curated runtime libraries.
+       Nothing is copied into Mod/Assemblies recursively - a subfolder of dlls there would
+       be fed to Assembly.LoadFrom too, and the first native binary it hits throws and
+       aborts loading every remaining assembly of the mod. -->
+  <Target Name="DeployToMod" AfterTargets="Build">
+    <ItemGroup>
+      <ManagedLib Include="$(LibsPath)/Managed/*.dll" />
+      <NativeLib Include="$(LibsPath)/Native/*" />
+    </ItemGroup>
+
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(AssembliesPath)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(TargetDir)$(TargetName).pdb" DestinationFolder="$(AssembliesPath)" SkipUnchangedFiles="true" Condition="Exists('$(TargetDir)$(TargetName).pdb')" />
+    <Copy SourceFiles="@(ManagedLib)" DestinationFolder="$(AssembliesPath)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(NativeLib)" DestinationFolder="$(BinPath)" SkipUnchangedFiles="true" />
+
+    <Message Importance="high" Text="RimStats -> $(AssembliesPath) (@(ManagedLib->Count()) managed libs, @(NativeLib->Count()) native)" />
+  </Target>
+
 </Project>

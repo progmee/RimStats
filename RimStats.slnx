@@ -2,4 +2,7 @@
   <Folder Name="/Source/">
     <Project Path="Source/RimStats.csproj" />
   </Folder>
+  <Folder Name="/Tests/">
+    <Project Path="Tests/RimStats.Tests/RimStats.Tests.csproj" />
+  </Folder>
 </Solution>

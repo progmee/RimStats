@@ -7,83 +7,123 @@ using System.Reflection;
 using System;
 
 namespace RimStats {
+    /// <summary>
+    /// Mirrors the Stats table into RimWorld's history graphs.
+    ///
+    /// The group itself is created by vanilla from <c>RimStats_WealthPerColonistGroup</c>
+    /// and its <c>historyAutoRecorderDefs</c> list; this component only owns the contents
+    /// of each recorder's <c>records</c> list. Vanilla's per-tick sampling of those
+    /// recorders is suppressed by <see cref="Patch_HistoryAutoRecorder_Tick"/>.
+    /// </summary>
     public class UIWorldComponent : WorldComponent {
+        private const string GroupDefName = "RimStats_WealthPerColonistGroup";
+
+        /// <summary>How often the graphs are rebuilt from the database.</summary>
+        private const int RefreshIntervalTicks = 30000;
+
+        /// <summary>
+        /// Upper bound on points per curve. Only reached with a small recording interval
+        /// in a very long game, where the grid is coarsened to stay inside it.
+        /// </summary>
+        private const int MaxRecords = 10000;
+
+        /// <summary>
+        /// Defs are global and outlive a loaded game, but their labels hold a translation
+        /// key that has to be resolved in place. Without this guard, loading a second save
+        /// in the same session would call Translate() on already translated text.
+        /// </summary>
+        private static bool labelsTranslated;
+
         public UIWorldComponent(World world) : base(world) {}
 
         public override void FinalizeInit(bool fromLoad)
         {
             base.FinalizeInit(fromLoad);
 
-            CreateGraphs();
-            UpdateGraphs(); 
+            TranslateLabels();
+            UpdateGraphs();
         }
 
-        private void CreateGraphs()
+        private static void TranslateLabels()
         {
-            var groupDef = DefDatabase<HistoryAutoRecorderGroupDef>.GetNamed("RimStats_WealthPerColonistGroup", false);
-            if (groupDef == null) return;
-            groupDef.label = groupDef.label.Translate();
+            if (labelsTranslated) return;
 
-            if (Current.Game.history.Groups().Any(x => x.def == groupDef)) return;
-
-            HistoryAutoRecorderGroup newGroup = new HistoryAutoRecorderGroup { def = groupDef };
-
-            var myRecorders = DefDatabase<HistoryAutoRecorderDef>.AllDefsListForReading
-                                .Where(d => d is RimStats_HistoryAutoRecorderDef)
-                                .Cast<RimStats_HistoryAutoRecorderDef>() // Приводим к нашему типу
-                                .ToList();
-
-            foreach (var recDef in myRecorders) {
-                if (!recDef.label.NullOrEmpty()) {
-                    recDef.label = recDef.label.Translate();
-                }
-
-                newGroup.recorders.Add(new HistoryAutoRecorder {
-                    def = recDef,
-                    records = new List<float>()
-                });
+            var groupDef = DefDatabase<HistoryAutoRecorderGroupDef>.GetNamed(GroupDefName, false);
+            if (groupDef != null && !groupDef.label.NullOrEmpty()) {
+                groupDef.label = groupDef.label.Translate();
+                // Def.LabelCap memoizes the first value it sees, and the graph legend reads
+                // LabelCap - without this the raw key could stay cached for the session.
+                groupDef.ClearCachedData();
             }
 
-            Current.Game.history.Groups().Add(newGroup);
+            foreach (var recDef in RecorderDefs()) {
+                if (recDef.label.NullOrEmpty()) continue;
+
+                recDef.label = recDef.label.Translate();
+                recDef.ClearCachedData();
+            }
+
+            labelsTranslated = true;
+        }
+
+        private static IEnumerable<RimStats_HistoryAutoRecorderDef> RecorderDefs()
+        {
+            return DefDatabase<HistoryAutoRecorderDef>.AllDefsListForReading
+                    .OfType<RimStats_HistoryAutoRecorderDef>();
         }
 
         public void UpdateGraphs()
         {
-            int worldSeed = Find.World.info.Seed; 
+            if (!RimStatsUtility.WorldReady) return;
+
+            var group = Current.Game?.history?.Groups()?.FirstOrDefault(x => x.def?.defName == GroupDefName);
+            if (group == null) return;
+
+            int worldSeed = RimStatsUtility.WorldSeed;
             List<StatsData> data = DatabaseManager.ExtractData<StatsData>(worldSeed);
-            
+
             if (data == null || data.Count == 0) {
-                Log.Warning("[RimStats] Data inside of data base were not found for this seed: " + worldSeed);
+                if (RimStatsMod.settings.logEnabled) {
+                    Log.Warning($"{RimStatsMod.Prefix} Data inside of data base were not found for this seed: {worldSeed}");
+                }
                 return;
             }
 
-            var group = Current.Game.history.Groups().FirstOrDefault(x => x.def.defName == "RimStats_WealthPerColonistGroup");
-            if (group == null) return;
+            // HistoryAutoRecorderGroup.DrawGraph plots record i at day
+            // i * recordTicksFrequency / 60000, so records must sit on that exact grid or
+            // the time axis lies. Rows are written on the configured interval, which the
+            // player can change mid-game, so resample onto the grid rather than appending.
+            int gridTicks = HistorySampling.ResolveGridTicks(
+                RimStatsUtility.CurrentTick, RimStatsMod.settings.statsRegisterIntervalDays, MaxRecords, out int lastIndex);
 
             foreach (var recorder in group.recorders) {
-                if (recorder.def is RimStats_HistoryAutoRecorderDef def) {
-                    FieldInfo fieldInfo = typeof(StatsData).GetField(def.dataFieldName);
-                    
-                    if (fieldInfo == null) {
-                        Log.Error($"[RimStats] The field {def.dataFieldName} not found in StatsData!");
-                        continue;
-                    }
+                if (!(recorder.def is RimStats_HistoryAutoRecorderDef def)) continue;
 
-                    recorder.records.Clear();
-                    foreach (var dataRow in data) {
-                        float rawValue = Convert.ToSingle(fieldInfo.GetValue(dataRow));
-                        float perColonist = dataRow.colonists > 0 ? rawValue / dataRow.colonists : 0f;
-                        
-                        recorder.records.Add(perColonist);
-                    }
+                if (def.dataFieldName.NullOrEmpty()) {
+                    Log.Error($"{RimStatsMod.Prefix} {def.defName} has no dataFieldName set!");
+                    continue;
                 }
+
+                FieldInfo fieldInfo = typeof(StatsData).GetField(def.dataFieldName);
+
+                if (fieldInfo == null) {
+                    Log.Error($"{RimStatsMod.Prefix} The field {def.dataFieldName} not found in StatsData!");
+                    continue;
+                }
+
+                // Keep the def in sync with the grid the records were built on; this is
+                // what DrawGraph and GetMaxDay use to place points on the day axis.
+                def.recordTicksFrequency = gridTicks;
+
+                recorder.records.Clear();
+                recorder.records.AddRange(HistorySampling.Resample(data, fieldInfo, gridTicks, lastIndex));
             }
         }
 
         public override void WorldComponentTick()
         {
             base.WorldComponentTick();
-            if (Find.TickManager.TicksGame % 30000 == 0) UpdateGraphs();
+            if (Find.TickManager.TicksGame % RefreshIntervalTicks == 0) UpdateGraphs();
         }
     }
 }

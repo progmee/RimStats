@@ -8,16 +8,14 @@ namespace RimStats {
         public static void Postfix(Pawn __instance) {
             if (!RimStatsMod.settings.registerEventsEnabled) return;
             if (__instance == null || !__instance.IsColonist) return;
-
-            int randSeed = Find.World.info.Seed;
-            int tick = Find.TickManager.TicksGame;
+            if (!RimStatsUtility.WorldReady) return;
 
             string victimName = __instance.LabelShort;
             string deathCause = __instance.health?.summaryHealth?.SummaryHealthPercent < 0.01f ? "Critical damage" : "Blood loss/injury";
 
             EventData deathData = new EventData(
-                randSeed,
-                tick,
+                RimStatsUtility.WorldSeed,
+                RimStatsUtility.CurrentTick,
                 eventType : "Death",
                 importance : "Critical",
                 eventLabel : $"Death: {victimName}",
@@ -37,17 +35,15 @@ namespace RimStats {
 
             if (!__result) return;
             if (!(parms.target is Map)) return;
-
-            int randSeed = Find.World.ConstantRandSeed;
-            int tick = Find.TickManager.TicksGame;
+            if (!RimStatsUtility.WorldReady) return;
 
             string factionName = parms.faction?.Name ?? "Unknown Enemies";
             float points = parms.points;
             string strategy = parms.raidStrategy?.defName ?? "Usual Attack";
 
             EventData raidEvent = new EventData(
-                randSeed,
-                tick,
+                RimStatsUtility.WorldSeed,
+                RimStatsUtility.CurrentTick,
                 eventType: "Raid",
                 importance: "Critical",
                 eventLabel: $"Raid: {factionName}",
@@ -75,16 +71,14 @@ namespace RimStats {
 
             bool recruitmentSuccess = __state && !recipient.IsPrisoner && recipient.Faction == Faction.OfPlayer;
             if (!recruitmentSuccess) return;
-
-            int randSeed = Find.World.info.Seed;
-            int tick = Find.TickManager.TicksGame;
+            if (!RimStatsUtility.WorldReady) return;
 
             string recruiterName = initiator.LabelShort;
             string newColonistName = recipient.LabelShort;
 
             EventData recruitEvent = new EventData(
-                randSeed: randSeed,
-                tick: tick,
+                randSeed: RimStatsUtility.WorldSeed,
+                tick: RimStatsUtility.CurrentTick,
                 eventType: "Recruit",
                 eventLabel: $"New colonist: {newColonistName}",
                 importance: "High",
@@ -102,23 +96,29 @@ namespace RimStats {
         private static int lastTradeTick = -1;
 
         public static void Postfix() {
-            if (Find.TickManager.TicksGame == lastTradeTick) return;
+            // ResolveTrade fires once per traded stack; collapse a whole deal into one row.
+            // Checked before the dedupe bookkeeping so toggling the setting mid-session
+            // cannot leave a stale tick behind that swallows the next deal.
+            if (!RimStatsMod.settings.registerEventsEnabled) return;
+            if (!RimStatsUtility.WorldReady) return;
 
-            lastTradeTick = Find.TickManager.TicksGame;
+            int tick = RimStatsUtility.CurrentTick;
+            if (tick == lastTradeTick) return;
+            lastTradeTick = tick;
 
             string traderName = TradeSession.trader?.TraderName ?? "Trader";
             string factionName = TradeSession.trader?.Faction?.Name ?? "Caravan";
 
             EventData tradeEvent = new EventData(
-                Find.World.ConstantRandSeed,
-                tick: Find.TickManager.TicksGame,
+                RimStatsUtility.WorldSeed,
+                tick: tick,
                 eventLabel: $"Deal: {traderName}",
                 eventType: "Trade",
                 importance: "Medium",
                 details: $"Trade with faction {factionName}. Place: {Find.CurrentMap?.Parent?.LabelCap ?? "Planet"}"
             );
 
-            if (RimStatsMod.settings.registerEventsEnabled && DatabaseManager.InsertData(tradeEvent)) {
+            if (DatabaseManager.InsertData(tradeEvent) && RimStatsMod.settings.logEnabled) {
                 Log.Message($"{RimStatsMod.Prefix} Trade with {factionName} registered");
             }
         }
