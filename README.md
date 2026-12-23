@@ -1,38 +1,127 @@
 # RimStats
 
-**RimStats** is a RimWorld mod that keeps a detailed history of your playthrough, saving key events and economic indicators directly into a local SQLite database.
+![RimStats banner](Assets/banner.png)
 
-## Key Features
+RimStats keeps a detailed history of your playthrough. It records colony events and economic indicators into a local SQLite database, and feeds the recorded data back into RimWorld's in-game history graphs.
 
-* **Automated Statistics Collection**: The mod automatically records colony status (wealth, colonist count) at a configurable interval.
-* **Event Logging**: Tracks important gameplay moments, including:
-    * Colonist deaths.
-    * Raid arrivals.
-    * Successful colonist recruitment.
-    * Trade deals.
-* **SQLite Database**: All data is saved to a local `Data.db` file in your RimWorld config folder, ensuring reliability and accessibility for external data processing.
-* **History Integration**: RimStats automatically creates RimWorld History AutoRecorder groups, allowing you to view wealth graphs directly in-game.
+## Features
+
+- Automated statistics collection — colony wealth and colonist count are recorded on a configurable interval.
+- Event logging — colonist deaths, raid arrivals, successful recruitment and trade deals.
+- SQLite storage — everything lands in a local `Data.db` file, ready for external analysis.
+- History integration — wealth per colonist is drawn on RimWorld's own history graphs.
+- Cross-platform — ships native SQLite binaries for Windows, Linux and macOS.
 
 ## Settings
-You can configure the mod in **Options -> Mod Settings -> RimStats**:
-* Enable/disable statistics collection.
-* Adjust the data recording interval (in days).
-* Enable/disable event logging.
-* Logging (Debug mode).
+
+Configure the mod in Options -> Mod Settings -> RimStats.
+
+| Setting | Default | Meaning |
+|:---|:---|:---|
+| Enable Stats Registration | on | Record wealth and population snapshots |
+| Enable Events Registration | on | Record deaths, raids, recruitment and trades |
+| Registration Data Interval | 1 day | How often a snapshot is taken, from 0.1 to 5 days |
+| Enable Logging | on | Write progress messages to the game log |
 
 ## Data Location
-The database is located at:
-`.../Ludeon Studios/RimWorld by Ludeon Studios/Config/RimStats/Data.db`.
 
-## For Developers
-* **SQLite Integration**: The mod uses `Microsoft.Data.Sqlite`[cite: 11]. To ensure cross-platform compatibility, native libraries (`e_sqlite3.dll`/`.so`/`.dylib`) are loaded dynamically from the mod's `/Bin` folder[cite: 11].
-* **Data Structure**: The database uses two main tables: `Events` and `Stats`[cite: 11]. Each entry is tied to the `randSeed` of the specific world, preventing data from different playthroughs from mixing[cite: 11, 12].
-* **Harmony**: Used to patch game events (death, raids, trading, recruitment)[cite: 13].
-* **Building the project**: To add extra functionality or modify the code, navigate to the main directory of the project and use the .NET SDK tools to build it with the following command:
+```
+.../Ludeon Studios/RimWorld by Ludeon Studios/Config/RimStats/Data.db
+```
+
+Every row carries the `randSeed` of the world it was recorded in, so separate playthroughs never mix. The database holds two tables.
+
+`Events` — one row per logged moment:
+
+| Field | Type | Meaning |
+|:---|:---|:---|
+| randSeed | INTEGER | World the event belongs to |
+| tick | INTEGER | Game tick the event happened at |
+| eventType | TEXT | `Death`, `Raid`, `Recruit` or `Trade` |
+| importance | TEXT | `Critical`, `High` or `Medium` |
+| eventLabel | TEXT | Short human-readable label |
+| details | TEXT | Free-form detail, varies per event type |
+
+`Stats` — one row per snapshot:
+
+| Field | Type | Meaning |
+|:---|:---|:---|
+| randSeed | INTEGER | World the snapshot belongs to |
+| tick | INTEGER | Game tick the snapshot was taken at |
+| factionName | TEXT | Player faction name |
+| wealth | REAL | Total colony wealth |
+| wealthItems | REAL | Wealth held in items |
+| wealthBuildings | REAL | Wealth held in buildings |
+| colonists | INTEGER | Colonist count at that tick |
+| timestamp | TEXT | Real-world time, `yyyy-MM-dd HH:mm:ss` |
+
+## Graphs
+
+The History tab gains a "Wealth per colonist" group with three curves: total wealth, wealth in items and wealth in buildings, each divided by the colonist count recorded alongside it.
+
+The curves are rebuilt from the database rather than sampled per tick, so they stay correct across save reloads and when the recording interval is changed mid-game.
+
+## Project Structure
+
+```
+Source/    mod sources
+Mod/       the loadable mod (defs, languages, About.xml); Assemblies and Bin are generated
+Libs/      every binary that does not come out of the compiler
+Tests/     test project
+Builds/    compiler output
+```
+
+### Directory Overview
+
+`Libs/` is the single source of truth for binaries. The build assembles the loadable mod from it:
+
+| Source | Deployed to | Role |
+|:---|:---|:---|
+| `Libs/Refs` | nowhere | Compile-time references: game, engine, Harmony. Never shipped |
+| `Libs/Managed` | `Mod/Assemblies` | Runtime managed dependencies, the SQLite stack |
+| `Libs/Native` | `Mod/Bin` | Native SQLite binaries per platform |
+
+`Libs/Refs` holds copies taken from your own RimWorld install, so they must be refreshed when the game version changes.
+
+A fresh clone therefore needs one build before `Mod/` can be loaded by the game.
+
+## Building
+
+```bash
+dotnet build Source/RimStats.csproj -c Release
+```
+
+The compiled assembly is copied into `Mod/Assemblies` automatically, together with the runtime libraries from `Libs/`.
+
+To build the whole solution, including tests:
+
 ```bash
 dotnet build -c Release
 ```
 
+`RimStats.slnx` uses the newer XML solution format, which requires .NET SDK 9 or later. On SDK 8 pass the project path explicitly, as in the first command.
+
+## Testing
+
+```bash
+dotnet test Tests/RimStats.Tests/RimStats.Tests.csproj
+```
+
+The mod targets `net48` against RimWorld's assemblies and cannot run under a test host, so the test project targets `net8.0` and compiles the RimWorld-free sources in directly. Coverage is the sampling grid behind the graphs, the reflection-based SQL mapping, and a round trip through a real in-memory SQLite database including the schema migration path.
+
+## For Developers
+
+- SQLite integration uses `Microsoft.Data.Sqlite`. The native library is loaded by hand from the mod's `Bin` folder, chosen by platform, before any SQLitePCL call.
+- The schema is generated by reflection from the data classes, and rows are read back by matching constructor parameter names to column names. A table written by an older version is migrated in place with `ALTER TABLE`.
+- Harmony patches the game events: death, raids, trading and recruitment.
+- Reference assemblies must stay out of `Mod/Assemblies`. RimWorld calls `Assembly.LoadFrom` on every dll under that folder, recursively, and stops at the first failure.
+
 ## Requirements
-* RimWorld 1.6 (tested on this version).
-* Basic file system access to reach the `Data.db` file.
+
+- RimWorld 1.5 or 1.6
+- [Harmony](https://steamcommunity.com/sharedfiles/filedetails/?id=2009463077)
+- File system access to reach `Data.db`
+
+## License
+
+Released under the MIT License. See [LICENSE](LICENSE) for details.
